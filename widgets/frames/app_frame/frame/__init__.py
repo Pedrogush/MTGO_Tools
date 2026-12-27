@@ -109,7 +109,7 @@ class AppFrame(
         self._builder_search_pending = False
         self._search_seq = 0
         self.locale = self.controller.get_language()
-        self._deck_source_values = ["both", "mtggoldfish", "mtgo"]
+        self._deck_source_values = ["both", "mtgo"]
         self._language_values = list(SUPPORTED_LOCALES)
         self.deck_source_choice: wx.Choice | None = None
         self.language_choice: wx.Choice | None = None

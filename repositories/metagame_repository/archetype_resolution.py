@@ -1,4 +1,4 @@
-"""Archetype-list and metagame-stats resolution (cache → remote snapshot → live)."""
+"""Archetype-list and metagame-stats resolution (cache → remote snapshot → bundle)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from loguru import logger
 
 import repositories.metagame_repository as _pkg
+from repositories.metagame_snapshot import compute_archetype_stats
 from repositories.remote_snapshot_client import get_remote_snapshot_client
 
 if TYPE_CHECKING:
@@ -32,7 +33,8 @@ class ArchetypeResolutionMixin(_Base):
         1. Local cache (if still fresh)
         2. Stale local cache + background re-fetch via on_background_refresh
         3. Remote snapshot (if REMOTE_SNAPSHOTS_ENABLED)
-        4. Live MTGGoldfish scrape
+        4. The bundle-hydrated list, whatever its age
+           (:func:`repositories.metagame_snapshot.get_archetypes`)
         5. Stale local cache (last-resort fallback)
         """
         if not force_refresh:
@@ -59,7 +61,7 @@ class ArchetypeResolutionMixin(_Base):
             except Exception as exc:
                 logger.warning(f"Remote snapshot archetypes failed for {mtg_format}: {exc}")
 
-        logger.info(f"[live-scrape] archetypes for {mtg_format}")
+        logger.info(f"[bundle-snapshot] archetypes for {mtg_format}")
         try:
             # Dynamic attribute lookup so tests that monkeypatch
             # ``repositories.metagame_repository.get_archetypes`` take effect.
@@ -79,7 +81,7 @@ class ArchetypeResolutionMixin(_Base):
 
         Resolution order:
         1. Remote snapshot  (if REMOTE_SNAPSHOTS_ENABLED and not force_refresh)
-        2. Live ``get_archetype_stats`` scrape
+        2. Counts computed from the bundle-hydrated archetype and deck lists
         """
         if not force_refresh:
             remote = self._remote_client_or_default()
@@ -92,10 +94,9 @@ class ArchetypeResolutionMixin(_Base):
                 except Exception as exc:
                     logger.warning(f"Remote snapshot stats failed for {mtg_format}: {exc}")
 
-        from repositories.scrapers.mtggoldfish import get_archetype_stats
-
-        logger.info(f"[live-scrape] metagame stats for {mtg_format}")
-        return get_archetype_stats(mtg_format)
+        logger.info(f"[bundle-snapshot] metagame stats for {mtg_format}")
+        archetypes = self.get_archetypes_for_format(mtg_format)
+        return compute_archetype_stats(mtg_format, archetypes, self.get_decks_for_archetype)
 
     def _remote_client_or_default(self) -> RemoteSnapshotClient | None:
         """Return the remote snapshot client when remote snapshots are enabled."""

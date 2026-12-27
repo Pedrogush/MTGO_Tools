@@ -16,7 +16,7 @@ a { color: #1a5fa0; }
 <body>
 <h1>Metagame Research Panel</h1>
 <p>The <strong>Metagame Research</strong> panel occupies the left side of the main window. It lets you
-browse competitive archetypes for any supported MTGO format, using data fetched from MTGGoldfish.</p>
+browse competitive archetypes for any supported MTGO format, using MTGO league and challenge decklists.</p>
 
 <h2>Controls</h2>
 <table>
@@ -32,10 +32,10 @@ browse competitive archetypes for any supported MTGO format, using data fetched 
 </table>
 
 <h2>Data source</h2>
-<p>Archetype data is sourced from MTGGoldfish and cached locally for an hour. There is no reload
-button: the app re-fetches whenever it needs the list and the cached copy is older than that, which
-is at startup and every time you change format. Whether the app also shows decks from MTGO.com is
-set by <strong>Deck data source</strong> in
+<p>Archetype data comes from the MTGO decklists that the companion MTGO_Tools_Data project
+publishes (sourced from the Videre Project). The app downloads a new copy at startup when its copy
+is more than six hours old. There is no reload button. Whether the app also shows older decks
+already in your cache is set by <strong>Deck data source</strong> in
 <a href="settings.html">File &#9656; Preferences&hellip;</a>, which is on <strong>Both</strong> by
 default.</p>
 

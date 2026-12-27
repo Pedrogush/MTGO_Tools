@@ -1,8 +1,9 @@
 """Canonical format keys for the archetype-list cache.
 
-``cache/archetype_list.json`` is written by three unrelated code paths — the
-MTGGoldfish scraper, :class:`~repositories.metagame_repository.MetagameRepository`
-and the bundle snapshot client — and read back by the first two. They used to
+``cache/archetype_list.json`` is written by
+:class:`~repositories.metagame_repository.MetagameRepository` and the bundle
+snapshot client, and read back by the repository and
+:mod:`repositories.metagame_snapshot`. They used to
 disagree about the key: two lowercased the format name, one used it verbatim,
 so a single file grew both ``modern`` (bundle list) and ``Modern`` (repository
 list) with different contents and timestamps, and neither writer could ever see

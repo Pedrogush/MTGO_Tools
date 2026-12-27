@@ -13,7 +13,7 @@ from data_isolation import REAL_DATA_DIRS, redirect_bound_paths
 if sys.platform != "win32":
     pytest.skip("wxPython UI tests must run on Windows", allow_module_level=True)
 
-import repositories.scrapers.mtggoldfish as mtggoldfish
+import repositories.metagame_snapshot as metagame_snapshot
 import services.image_service as card_images
 import services.image_service.schemas as card_images_schemas
 import utils.constants as constants
@@ -201,7 +201,7 @@ def install_ui_environment(monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
         "LEGACY_CURR_DECK_CACHE_FILE": cache / "curr_deck.txt",
         "LEGACY_CURR_DECK_ROOT_FILE": decks / "curr_deck.txt",
     }.items():
-        monkeypatch.setattr(mtggoldfish, attr, value, raising=False)
+        monkeypatch.setattr(metagame_snapshot, attr, value, raising=False)
 
     def fake_download(number: str, source_filter: str | None = None) -> None:  # noqa: ARG001
         (decks / "curr_deck.txt").write_text(
@@ -230,11 +230,13 @@ def install_ui_environment(monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
             },
         ]
 
-    monkeypatch.setattr(mtggoldfish, "get_archetypes", fake_archetypes, raising=False)
-    monkeypatch.setattr(mtggoldfish, "get_archetype_decks", fake_archetype_decks, raising=False)
+    monkeypatch.setattr(metagame_snapshot, "get_archetypes", fake_archetypes, raising=False)
+    monkeypatch.setattr(
+        metagame_snapshot, "get_archetype_decks", fake_archetype_decks, raising=False
+    )
     monkeypatch.setattr(app_frame, "get_archetypes", fake_archetypes, raising=False)
     monkeypatch.setattr(app_frame, "get_archetype_decks", fake_archetype_decks, raising=False)
-    monkeypatch.setattr(mtggoldfish, "download_deck", fake_download, raising=False)
+    monkeypatch.setattr(metagame_snapshot, "download_deck", fake_download, raising=False)
     monkeypatch.setattr(app_frame, "download_deck", fake_download, raising=False)
 
     payload_data: dict[str, list[dict[str, Any]]] = {}

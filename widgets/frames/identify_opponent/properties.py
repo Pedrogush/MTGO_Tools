@@ -7,7 +7,7 @@ the package's ``__init__.py`` so external callers (notably the UI test harness i
 ``tests/ui/conftest.py``) can continue to
 ``monkeypatch.setattr(identify_opponent, "LEGACY_DECK_MONITOR_CONFIG", ...)``.
 
-``get_latest_deck`` is a read-only web scraping helper that queries MTGGoldfish;
+``get_latest_deck`` is a read-only lookup over the cached MTGO decklists;
 it is kept at module scope (not on the frame class) because it has no instance
 state and is invoked from the background poll worker.
 """
@@ -16,16 +16,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import bs4
-from curl_cffi import requests
 from loguru import logger
 
-from utils.constants import (
-    CONFIG_DIR,
-    GOLDFISH,
-    GOLDFISH_PLAYER_TABLE_COLUMNS,
-    MTGGOLDFISH_REQUEST_TIMEOUT_SECONDS,
-)
+from repositories.metagame_snapshot import find_latest_archetype_for_player
+from utils.constants import CONFIG_DIR
 from utils.i18n import translate
 
 #: What :func:`get_latest_deck` answers when the player has no result in that
@@ -38,60 +32,27 @@ LEGACY_DECK_MONITOR_CACHE = Path("deck_monitor_cache.json")
 LEGACY_DECK_MONITOR_CACHE_CONFIG = CONFIG_DIR / "deck_monitor_cache.json"
 
 
-def get_latest_deck(player: str, option: str):
-    """
-    Web scraping function: queries MTGGoldfish for a player's recent tournament results.
-    Returns the most recent deck archetype the player used in the specified format.
-    This is read-only web scraping and does not interact with MTGO client.
+def get_latest_deck(player: str, option: str) -> str:
+    """Return the archetype *player* was last seen on in format *option*.
+
+    Looks the player up in the MTGO league and challenge decklists the data
+    bundle hydrated (see
+    :func:`repositories.metagame_snapshot.find_latest_archetype_for_player`), so
+    it never touches the network. Answers :data:`UNKNOWN_DECK_RESULT` when
+    the player has no deck in that format.
     """
     if not player:
         return "No player name"
-    logger.debug(player)
-    player = player.strip()
     try:
-        res = requests.get(
-            GOLDFISH + player,
-            impersonate="chrome",
-            timeout=MTGGOLDFISH_REQUEST_TIMEOUT_SECONDS,
-        )
-        res.raise_for_status()
-    except Exception as exc:
-        logger.error(f"Failed to fetch player page for {player}: {exc}")
+        archetype = find_latest_archetype_for_player(player, option)
+    except Exception as exc:  # noqa: BLE001 - a lookup must never break the poll
+        logger.error(f"Failed to look up {player}'s recent decks: {exc}")
         return UNKNOWN_DECK_RESULT
-    soup = bs4.BeautifulSoup(res.text, "lxml")
-    table = soup.find("table")
-    if not table and player[0] == "0":
-        logger.debug("ocr possibly mistook the letter O for a zero")
-        player = "O" + player[1:]
-        logger.debug(player)
-        try:
-            res = requests.get(
-                GOLDFISH + player,
-                impersonate="chrome",
-                timeout=MTGGOLDFISH_REQUEST_TIMEOUT_SECONDS,
-            )
-            res.raise_for_status()
-        except Exception as exc:
-            logger.error(f"Failed retry fetch for player {player}: {exc}")
-            return UNKNOWN_DECK_RESULT
-        soup = bs4.BeautifulSoup(res.text, "lxml")
-        table = soup.find("table")
-    if not table:
-        logger.debug(f"No results table found for player {player}")
+    if archetype is None:
+        logger.debug(f"No {option} decks found for player {player}")
         return UNKNOWN_DECK_RESULT
-    entries = table.find_all("tr")
-    for entry in entries:
-        tds = entry.find_all("td")
-        if not tds:
-            continue
-        if len(tds) != GOLDFISH_PLAYER_TABLE_COLUMNS:
-            continue
-        entry_format: str = tds[2].text
-        if entry_format.lower().strip() == option.lower():
-            logger.debug(f"{player} last 5-0 seen playing {tds[3].text}, in {tds[0].text}")
-            return tds[3].text
-
-    return UNKNOWN_DECK_RESULT
+    logger.debug(f"{player} last seen playing {archetype} in {option}")
+    return archetype
 
 
 class MTGOpponentDeckSpyPropertiesMixin:

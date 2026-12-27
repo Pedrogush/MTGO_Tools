@@ -26,5 +26,3 @@ CHALLENGE_LOOKUP_OPTIONS = (
     "Vintage",
     "Limited",
 )
-
-GOLDFISH = "https://www.mtggoldfish.com/player/"

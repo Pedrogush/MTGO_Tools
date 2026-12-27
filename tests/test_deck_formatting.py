@@ -122,13 +122,13 @@ def test_format_deck_list_entry_normalizes_non_normalized_date():
     assert deck_formatting.format_deck_list_entry(deck) == "Bob, 2024-01-02"
 
 
-def test_format_deck_list_entry_with_mtggoldfish_source_prefix():
-    deck = {"player": "Bob", "event": "Modern Challenge", "source": "mtggoldfish"}
+def test_format_deck_list_entry_with_mtgo_source_prefix():
+    deck = {"player": "Bob", "event": "Modern Challenge", "source": "mtgo"}
     entry = deck_formatting.format_deck_list_entry(deck, show_source=True)
-    assert entry == "🐠 Bob\nModern Challenge"
+    assert entry == "🧙🏾‍♂️ Bob\nModern Challenge"
 
 
-def test_format_deck_list_entry_with_non_mtggoldfish_source_prefix():
+def test_format_deck_list_entry_with_other_source_prefix():
     deck = {"player": "Bob", "event": "Modern Challenge", "source": "aetherhub"}
     entry = deck_formatting.format_deck_list_entry(deck, show_source=True)
     assert entry == "🧙🏾‍♂️ Bob\nModern Challenge"

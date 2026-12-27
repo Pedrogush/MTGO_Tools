@@ -47,6 +47,14 @@ notes.
 
 ### Changed
 
+- **Metagame data comes only from MTGO results now.** MTGGoldfish started
+  refusing the app's requests, which left metagame stats, deck downloads and
+  the opponent tracker's lookups failing. Archetypes, deck lists, deck texts
+  and metagame counts now all come from the MTGO league and challenge data the
+  app already downloads at startup (published by MTGO_Tools_Data from the
+  Videre Project), and the app no longer contacts MTGGoldfish at all. Paper
+  tournament results are gone with it, and so is the **MTGGoldfish** choice in
+  **Deck data source**; a setting saved with it falls back to **Both**.
 - **One MTGO bridge process instead of one per command.** Every collection
   import, trade query or watch used to start a new bridge and re-attach to the
   MTGO client, paying about four seconds before doing any work — and several

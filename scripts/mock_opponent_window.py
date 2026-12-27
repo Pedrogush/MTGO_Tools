@@ -4,8 +4,9 @@ The tracker detects opponents by scanning **every** Windows window title for the
 substring ``vs.`` and taking whatever follows it
 (:func:`utils.find_opponent_names.find_opponent_names`).  Nothing about that
 path is MTGO-specific, so any window with the right title drives the real
-feature end to end: the poll fires, MTGGoldfish is queried for the name, and the
-radar and sideboard guide populate for whatever archetype comes back.
+feature end to end: the poll fires, the name is looked up in the cached MTGO
+decklists, and the radar and sideboard guide populate for whatever archetype
+comes back.
 
 That makes this the way to look at the tracker without MTGO running -- for
 reviewing a layout change, reproducing a report, or capturing a screenshot.
@@ -19,12 +20,11 @@ Usage (from the repo root, with the Windows venv)::
 Leave it running, open the tracker (Tools > Opponent Deck Spy), and wait for one
 poll interval.  Close the window to stop pretending.
 
-The name has to be a player MTGGoldfish actually knows, or the lookup returns
-"Unknown" for every format and the panels stay empty -- which is exactly the
-state that hides a layout bug.  The defaults below were checked against
-``get_latest_deck`` when this script was written; MTGGoldfish only keeps recent
-results, so if a default has gone stale, pass a name off any current decklist
-page instead.
+The name has to be a player in the cached MTGO decklists (league 5-0s and
+challenge results from the data bundle), or the lookup returns "Unknown" for
+every format and the panels stay empty -- which is exactly the state that hides
+a layout bug.  The bundle only keeps recent results, so if a default has gone
+stale, pass a player name off any current decklist in the deck browser instead.
 
 Run the app **without** ``--automation`` for this to work.  Detection is broken
 in an automation-enabled process: importing the automation server sets
@@ -53,8 +53,8 @@ TITLE_TEMPLATE = "Mock Match: You vs. {player}"
 _EXPLANATION = (
     "This window exists only for its title.\n\n"
     "The Opponent Deck Spy scans window titles for 'vs.' and looks up\n"
-    "whatever follows it on MTGGoldfish. Keep this open, open the tracker,\n"
-    "and give it one poll interval (2s) to notice.\n\n"
+    "whatever follows it in the cached MTGO decklists. Keep this open,\n"
+    "open the tracker, and give it one poll interval (2s) to notice.\n\n"
     "Close this window to stop pretending."
 )
 
@@ -93,7 +93,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "player",
         nargs="?",
         default=KNOWN_PLAYERS[0],
-        help=f"MTGGoldfish player name to be detected as (default: {KNOWN_PLAYERS[0]})",
+        help=f"MTGO player name to be detected as (default: {KNOWN_PLAYERS[0]})",
     )
     parser.add_argument(
         "--title-only",

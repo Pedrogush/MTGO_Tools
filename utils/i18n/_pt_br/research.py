@@ -17,7 +17,7 @@ MESSAGES: dict[str, str] = {
     "research.tooltip.format": "Selecione o formato para pesquisar",
     "research.tooltip.search": "Filtre a lista de arquétipos por nome",
     "research.tooltip.archetypes": "Clique em um arquétipo para carregar seus decklists",
-    "research.tooltip.reload": "Atualiza os dados de arquétipos do MTGGoldfish",
+    "research.tooltip.reload": "Atualiza os dados de arquétipos com a última atualização de dados do MTGO",
     "research.switch_to_builder.tooltip": "Mudar para o modo Montador de Deck",
     "research.result": "Resultado",
     # Ver o catalogo en-US: apenas o "All" e traduzido; Challenge, League,

@@ -313,7 +313,7 @@ jobs:
 
   network-tests:
     name: Live Network Tests
-    # Live tests that hit real external services (e.g. MTGGoldfish). These
+    # Live tests that hit real external services (e.g. Scryfall). These
     # are flaky by nature, so we only run them on manual dispatch instead of
     # blocking the default CI path.
     #
@@ -394,7 +394,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
-          pip install types-Pillow types-requests types-beautifulsoup4 || true
+          pip install types-Pillow types-requests || true
 
       - name: Run mypy type checker
         # mypy is intentionally advisory (see README "Code Quality"). The job

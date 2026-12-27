@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from loguru import logger
 
-from repositories.scrapers.mtggoldfish import download_deck, get_archetypes
+from repositories.metagame_snapshot import download_deck, get_archetypes
 from services.deck_identity import DECK_ID_KEY, ensure_deck_id
 from utils.deck import read_curr_deck_file
 
@@ -144,7 +144,7 @@ class DeckWorkflowService:
         if archetype is None:
             archetype = (deck or {}).get("name")
         source = (deck or {}).get("source")
-        if source not in {"mtggoldfish", "mtgo", "file"}:
+        if source not in {"mtgo", "file"}:
             # "Did this deck come from somewhere" used to be answered by whether
             # there was a record at all. A deck built here now acquires one at
             # save time, because it needs somewhere to keep its id, so the
@@ -152,7 +152,7 @@ class DeckWorkflowService:
             # holding nothing but that id says nothing about where the deck
             # came from, which is the same answer having no record gave.
             described_by = set(deck or {}) - {DECK_ID_KEY}
-            source = "mtggoldfish" if described_by else "manual"
+            source = "mtgo" if described_by else "manual"
 
         deck_id = None
         try:

@@ -58,9 +58,8 @@ def format_deck_list_entry(deck: dict[str, Any], show_source: bool = False) -> s
     line_parts = [part for part in (player, result, date) if part]
     line_one = ", ".join(line_parts) if line_parts else "Unknown"
     if show_source:
-        source = deck.get("source", "")
-        emoji = "🐠" if source == "mtggoldfish" else "🧙🏾‍♂️"
-        line_one = f"{emoji} {line_one}"
+        # Every deck the research list offers is an MTGO result now.
+        line_one = f"🧙🏾‍♂️ {line_one}"
     line_two = event
     return f"{line_one}\n{line_two}".strip()
 

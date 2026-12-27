@@ -8,7 +8,7 @@ the window to "No match data available." and cannot review a layout change, a
 metric, or a filter. This script fills that gap by writing the same files MTGO
 would, in the same text shape the parser reads.
 
-**The decklists are real.** Every card name comes from an actual MTGGoldfish
+**The decklists are real.** Every card name comes from an actual MTGO
 decklist pulled through the app's own metagame repository and deck-text cache --
 the same path the deck browser uses. That is not politeness about data hygiene,
 it is the point: the Pauper half of format detection asks whether *every* card
@@ -59,7 +59,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 from loguru import logger  # noqa: E402
 
 from repositories.metagame_repository import get_metagame_repository  # noqa: E402
-from repositories.scrapers.mtggoldfish import fetch_deck_text  # noqa: E402
+from repositories.metagame_snapshot import fetch_deck_text  # noqa: E402
 from services.gamelog_service import find_all_gamelog_dirs  # noqa: E402
 
 #: Only the files this script wrote are ever deleted by ``--clean``.
@@ -91,7 +91,7 @@ def _card_ref(name: str) -> str:
 
 
 def parse_deck_cards(deck_text: str) -> list[str]:
-    """Return the distinct maindeck card names of an MTGGoldfish deck text."""
+    """Return the distinct maindeck card names of a deck text."""
     cards: list[str] = []
     seen: set[str] = set()
     for line in deck_text.splitlines():
@@ -158,11 +158,11 @@ def build_gamelog(
 
 
 def load_format_decks(mtg_format: str, count: int) -> list[tuple[str, list[str]]]:
-    """Return ``(archetype name, card names)`` for *count* real MTGGoldfish decks.
+    """Return ``(archetype name, card names)`` for *count* real MTGO decks.
 
     Goes through the app's own repository so the archetype list and the deck
-    texts come from (and land in) the caches the app already keeps -- a second
-    run is offline.
+    texts come from the caches the app already keeps (hydrated from the data
+    bundle at startup), so it runs offline.
     """
     repo = get_metagame_repository()
     archetypes = repo.get_archetypes_for_format(mtg_format)
@@ -345,7 +345,7 @@ def main(argv: list[str] | None = None) -> int:
 
     written = write_mock_logs(target_dir, args.formats, args.matches_per_format, args.seed)
     if not written:
-        logger.error("No mock logs were written -- MTGGoldfish returned no usable decks")
+        logger.error("No mock logs were written -- the deck cache had no usable decks")
         return 1
     logger.info(f"Wrote {len(written)} mock game log(s) to {target_dir}")
 

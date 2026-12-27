@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 import wx
 from loguru import logger
 
-from repositories.scrapers.mtggoldfish_visual import DeckUnavailableError
+from repositories.metagame_snapshot import DeckUnavailableError
 from services.deck_identity import deck_id_of, set_deck_id
 from services.deck_name import (
     NAME_FALLBACK,
@@ -346,7 +346,7 @@ class DeckContentHandlers(_Base):
         deck = current_deck or {}
         if deck.get("format"):
             return str(deck["format"])
-        if deck.get("source") in {"mtggoldfish", "mtgo"} or deck.get("number"):
+        if deck.get("source") == "mtgo" or deck.get("number"):
             return self.current_format
         try:
             detected = self.controller.detect_deck_format(deck_text)
@@ -380,9 +380,9 @@ class DeckContentHandlers(_Base):
         self.copy_button.Disable()
         self.save_button.Disable()
         if isinstance(error, DeckUnavailableError):
-            # The archetype listing still offers decks MTGGoldfish has removed.
-            # Nothing failed on our side, so say what is true and say it calmly
-            # rather than raising an error box about parsing.
+            # The archetype listing offers a deck whose text the data bundle
+            # did not carry. Nothing failed on our side, so say what is true
+            # and say it calmly rather than raising an error box.
             self._set_status("app.status.deck_unavailable")
             wx.MessageBox(
                 self._t("app.deck_unavailable.body"),
@@ -524,7 +524,7 @@ class DeckContentHandlers(_Base):
         # adds the async download leg when this load came from a deck click.
         render_ms = (time.perf_counter() - render_t0) * 1000.0
         click_t0 = getattr(self, "_deck_click_t0", None)
-        if source == "mtggoldfish" and click_t0 is not None:
+        if source == "mtgo" and click_t0 is not None:
             total_ms = (time.perf_counter() - click_t0) * 1000.0
             self._deck_click_t0 = None
             logger.info(
@@ -600,4 +600,4 @@ class DeckContentHandlers(_Base):
         )
 
     def present_deck_text(self: AppFrame, content: str) -> None:
-        self._on_deck_content_ready(content, source="mtggoldfish")
+        self._on_deck_content_ready(content, source="mtgo")

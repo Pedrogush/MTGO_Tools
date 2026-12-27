@@ -23,6 +23,33 @@ else:
     _Base = object
 
 
+#: Deck rows scraped from MTGGoldfish by app versions before the data moved to
+#: MTGO-only. No archetype list reaches them any more, but format-wide views
+#: (``MetagameRepository.get_all_cached_decks``) would keep mixing the stale
+#: paper results in, so each bundle hydration drops them.
+_RETIRED_DECK_SOURCES = frozenset({"mtggoldfish"})
+
+
+def _drop_retired_source_decks(cache: dict[str, Any]) -> None:
+    """Remove retired-source deck rows from an archetype-decks cache in place."""
+    for href in list(cache):
+        entry = cache[href]
+        items = entry.get("items") if isinstance(entry, dict) else None
+        if not isinstance(items, list):
+            continue
+        kept = [
+            d
+            for d in items
+            if not (isinstance(d, dict) and d.get("source") in _RETIRED_DECK_SOURCES)
+        ]
+        if len(kept) == len(items):
+            continue
+        if kept:
+            entry["items"] = kept
+        else:
+            del cache[href]
+
+
 class ArchetypeCacheMixin(_Base):
     """Hydrate archetype-list, archetype-deck, MTGO decklist, and deck-text caches."""
 
@@ -99,6 +126,8 @@ class ArchetypeCacheMixin(_Base):
                     )
                 except (OSError, json.JSONDecodeError):
                     pass
+
+            _drop_retired_source_decks(existing)
 
             for entry in deck_entries:
                 archetype = entry.get("archetype", {})
@@ -207,10 +236,10 @@ class ArchetypeCacheMixin(_Base):
             for href, mtgo_decks in decks_by_href.items():
                 existing_entry = existing.get(href, {})
                 existing_items = existing_entry.get("items", [])
-                goldfish_items = [d for d in existing_items if d.get("source") != "mtgo"]
+                other_items = [d for d in existing_items if d.get("source") != "mtgo"]
                 existing[href] = {
                     "timestamp": existing_entry.get("timestamp", now),
-                    "items": goldfish_items + mtgo_decks,
+                    "items": other_items + mtgo_decks,
                 }
                 total += len(mtgo_decks)
 

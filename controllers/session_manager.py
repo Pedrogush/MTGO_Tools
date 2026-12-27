@@ -66,10 +66,13 @@ class DeckSelectorSessionManager:
 
     def get_deck_data_source(self, default: str = "both") -> str:
         source = self.settings.get("deck_data_source", default)
-        return source if source in {"mtggoldfish", "mtgo", "both"} else default
+        # "mtggoldfish" was a choice until the data moved to MTGO-only; a
+        # setting saved with it falls back to the default with any other
+        # unknown value.
+        return source if source in {"mtgo", "both"} else default
 
     def update_deck_data_source(self, source: str) -> None:
-        valid_source = source if source in {"mtggoldfish", "mtgo", "both"} else "both"
+        valid_source = source if source in {"mtgo", "both"} else "both"
         self.settings["deck_data_source"] = valid_source
 
     def get_language(self, default: str = DEFAULT_LOCALE) -> str:

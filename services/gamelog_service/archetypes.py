@@ -12,8 +12,8 @@ is hardcoded. It is built in three steps, per format:
    copies of each card across that archetype's decks, sideboard copies counted
    at :data:`SIDEBOARD_WEIGHT`, because sideboard cards do show up in games 2
    and 3 but less often than maindeck ones.
-2. **Clustering.** The labels come from two naming sources (MTGGoldfish and the
-   MTGO decklists), and they disagree: ``TES`` and ``The EPIC Storm``,
+2. **Clustering.** Labels from different naming sources (older cached decks and
+   the MTGO decklists) can disagree: ``TES`` and ``The EPIC Storm``,
    ``Landfall`` and ``Mono-Green Landfall``, ``Golgari Garden`` and ``Golgari
    Gardens`` are one deck each. Labels are merged agglomeratively while any two
    groups are at least :data:`MERGE_SIMILARITY` similar -- cosine over each
@@ -61,8 +61,8 @@ MERGE_SIMILARITY = 0.85
 #: Posterior the best cluster needs before its name is returned.
 MIN_CONFIDENCE = 0.8
 
-#: MTGGoldfish files decks that fit no named archetype under their colours
-#: ("UB", "WUR"). Those are bins, not archetypes: a sample matched to one says
+#: Decks that fit no named archetype are filed under their colours ("UB",
+#: "WUR"). Those are bins, not archetypes: a sample matched to one says
 #: nothing, so they are left out of the model.
 _COLOR_BUCKET = re.compile(r"^[WUBRG]{1,5}$")
 
