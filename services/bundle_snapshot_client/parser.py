@@ -77,7 +77,7 @@ class BundleParserMixin(_Base):
                 elif name.startswith("archive/deck-texts/") and name.endswith(".json"):
                     deck_id = data.get("deck_id", "")
                     text = data.get("deck_text", "")
-                    source = data.get("source", "mtggoldfish")
+                    source = data.get("source", "mtgo")
                     if deck_id and text:
                         deck_texts.append((deck_id, text, source))
                 elif "/radars/" in name and name.endswith(".json"):

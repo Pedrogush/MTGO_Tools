@@ -26,7 +26,7 @@ class BackgroundRefreshMixin(_Base):
     ) -> None:
         """Fetch fresh archetypes in a daemon thread and call *callback* on success.
 
-        Resolution order mirrors the main fetch (remote snapshot → live scrape).
+        Resolution order mirrors the main fetch (remote snapshot → bundle snapshot).
         On failure the exception is logged and *callback* is not invoked.
         """
 
@@ -42,9 +42,14 @@ class BackgroundRefreshMixin(_Base):
                             return
                     except Exception:
                         pass
+                stale = self._load_cached_archetypes(mtg_format, max_age=None)
                 fresh = _pkg.get_archetypes(mtg_format)
                 self._save_cached_archetypes(mtg_format, fresh)
-                callback(fresh)
+                # Without a remote snapshot this reads the same bundle-hydrated
+                # list the caller was just served; only a list that actually
+                # changed is worth a UI reload.
+                if fresh != stale:
+                    callback(fresh)
             except Exception as exc:
                 logger.warning(f"[background-refresh] archetypes for {mtg_format} failed: {exc}")
 

@@ -1,8 +1,9 @@
 """Remote Snapshot Client package — consumes published metagame artifacts.
 
 This package downloads and stages snapshots from the MTGO_Tools_Data repo so
-the app can resolve archetype lists, deck metadata, and metagame stats without
-hitting MTGGoldfish directly in the common path.
+the app can resolve archetype lists, deck metadata, and metagame stats from a
+per-format manifest. It is off unless ``REMOTE_SNAPSHOTS_ENABLED`` is set; the
+default path is the client bundle (:mod:`services.bundle_snapshot_client`).
 
 Split by responsibility into internal modules:
 

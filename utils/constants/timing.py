@@ -78,16 +78,6 @@ MTGO_STATUS_MAX_FAILURES = 10
 COLLECTION_BRIDGE_TIMEOUT_SECONDS = 60.0
 
 # External HTTP request timeouts
-MTGGOLDFISH_REQUEST_TIMEOUT_SECONDS = 30
-# Per-archetype GET in the bulk metagame stats scrape. This runs N times in a
-# bounded ThreadPoolExecutor (MTGGOLDFISH_STATS_MAX_WORKERS) and is a best-effort
-# daily aggregate, so it uses a tighter (connect, read) split via curl_cffi: a
-# short connect timeout fails fast on a dead/firewalled host instead of letting
-# one hung archetype ride the full 30s and stall its whole wave (and the
-# Metagame Analysis spinner). The single user-initiated deck download keeps the
-# longer MTGGOLDFISH_REQUEST_TIMEOUT_SECONDS.
-MTGGOLDFISH_STATS_CONNECT_TIMEOUT_SECONDS = 5
-MTGGOLDFISH_STATS_READ_TIMEOUT_SECONDS = 10
 OPPONENT_TRACKER_REQUEST_TIMEOUT_SECONDS = 30
 
 # Opponent tracker timers
@@ -96,17 +86,9 @@ OPPONENT_TRACKER_POLL_INTERVAL_MS = 2000
 OPPONENT_TRACKER_CONFIG_SAVE_DELAY_MS = 200  # debounce delay before persisting window config
 OPPONENT_TRACKER_RADAR_THREAD_JOIN_TIMEOUT_SECONDS = 1.0  # max wait for radar worker on close
 
-# MTGGoldfish cache ages
-MTGGOLDFISH_STALE_CACHE_DAYS = 7
-MTGGOLDFISH_STALE_CACHE_SECONDS = ONE_DAY_SECONDS * MTGGOLDFISH_STALE_CACHE_DAYS
-
-# MTGGoldfish archetype stats — lookback window for daily result counts
-MTGGOLDFISH_STATS_LOOKBACK_DAYS = 7
-
-# MTGGoldfish archetype stats — max concurrent per-archetype deck fetches.
-# Bounds the ThreadPoolExecutor that parallelizes the otherwise-serial N+1
-# per-archetype HTTP GETs when building the metagame stats cache.
-MTGGOLDFISH_STATS_MAX_WORKERS = 16
+# Metagame stats — how many days of daily deck counts the analysis reads,
+# ending on the newest deck in the published bundle.
+METAGAME_STATS_LOOKBACK_DAYS = 7
 
 BRIDGE_PROCESS_TERMINATE_TIMEOUT_SECONDS = 2
 

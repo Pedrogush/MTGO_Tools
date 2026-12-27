@@ -1,7 +1,7 @@
 """
 SQLite-based deck text cache for scalable, high-performance caching.
 
-This module provides a robust caching layer for MTGGoldfish deck texts using SQLite,
+This module provides a robust caching layer for deck texts using SQLite,
 eliminating the performance issues of large JSON files and providing instant lookups
 even with millions of cached decks.
 """
@@ -49,14 +49,15 @@ class DeckTextCache:
                 CREATE TABLE IF NOT EXISTS deck_cache (
                     deck_number TEXT PRIMARY KEY,
                     deck_text TEXT NOT NULL,
-                    source TEXT DEFAULT 'mtggoldfish',
+                    source TEXT DEFAULT 'mtgo',
                     cached_at REAL NOT NULL,
                     access_count INTEGER DEFAULT 0,
                     last_accessed REAL NOT NULL
                 )
             """)
 
-            # Add source column to existing tables (migration)
+            # Add source column to existing tables (migration). Every row that
+            # predates the column was an MTGGoldfish scrape, so label it as one.
             try:
                 cursor.execute(
                     "ALTER TABLE deck_cache ADD COLUMN source TEXT DEFAULT 'mtggoldfish'"
@@ -162,7 +163,7 @@ class DeckTextCache:
             logger.error(f"Error bulk-reading the deck cache: {exc}")
         return found
 
-    def set(self, deck_number: str, deck_text: str, source: str = "mtggoldfish") -> bool:
+    def set(self, deck_number: str, deck_text: str, source: str = "mtgo") -> bool:
         max_retries = 3
         retry_delay = 0.1  # Start with 100ms
 

@@ -42,8 +42,8 @@ class DeckManagementMixin(_Base):
         def worker(number: str):
             # PERF: this runs on the worker thread (off the UI thread). It is
             # the "download" leg of click-to-ready — a SQLite cache hit when the
-            # deck text is local, an HTTP scrape of MTGGoldfish on a cache miss.
-            with perf_phase("deck download (worker thread, cache or network)"):
+            # deck text is local, DeckUnavailableError when the bundle lacks it.
+            with perf_phase("deck download (worker thread, deck-text cache)"):
                 return self.workflow_service.download_deck_text(number, source_filter=source_filter)
 
         self._worker.submit(worker, deck_number, on_success=on_success, on_error=on_error)

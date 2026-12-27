@@ -268,34 +268,6 @@ def test_get_all_cached_decks_without_format_returns_every_entry(
     assert {d["number"] for d in decks} == {"m1", "l1"}
 
 
-def test_get_decks_returns_stale_cache_when_fetch_fails(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """Ensure stale deck cache is returned when MTGGoldfish fetch fails."""
-    repo = MetagameRepository(
-        cache_ttl=1,
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    stale_items = [{"name": "UR Murktide", "source": "mtggoldfish"}]
-    _write_cache(
-        archetype_deck_cache_file,
-        {"Modern": {"timestamp": time.time() - 3600, "items": stale_items}},
-    )
-
-    def fake_get_decks(_href):
-        raise RuntimeError("boom")
-
-    monkeypatch.setattr(
-        "repositories.metagame_repository.get_archetype_decks",
-        fake_get_decks,
-    )
-
-    result = repo.get_decks_for_archetype({"href": "Modern", "name": "Modern"})
-
-    assert result == stale_items
-
-
 # ============= Stale-While-Revalidate Tests =============
 
 
@@ -533,169 +505,6 @@ def test_get_archetypes_recovers_from_corrupt_cache(
     assert cached["modern"]["items"] == fresh_archetypes
 
 
-def test_get_decks_recovers_from_corrupt_cache(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """Corrupt deck cache should be overwritten after a successful fetch."""
-    repo = MetagameRepository(
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    archetype_deck_cache_file.write_text("{bad json", encoding="utf-8")
-    fresh_decks = [{"name": "Living End", "date": "2024-03-05", "source": "mtggoldfish"}]
-    monkeypatch.setattr(
-        "repositories.metagame_repository.get_archetype_decks", lambda _href: fresh_decks
-    )
-
-    result = repo.get_decks_for_archetype({"href": "modern-living-end", "name": "Living End"})
-
-    assert result == fresh_decks
-    cached = json.loads(archetype_deck_cache_file.read_text(encoding="utf-8"))
-    assert cached["modern-living-end"]["items"] == fresh_decks
-
-
-def test_get_decks_empty_cached_list_falls_back_to_live_scrape(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """A fresh-but-empty cached deck list must not block the live scrape.
-
-    The remote bundle publishes empty MTGGoldfish deck lists for archetypes
-    whose recent results are MTGO-only; treating that [] as a cache hit made
-    every such archetype permanently show "No decks" (issue observed after the
-    scrapes-repo restructure).
-    """
-    repo = MetagameRepository(
-        cache_ttl=3600,
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    _write_cache(
-        archetype_deck_cache_file,
-        {"modern-4c-hollowone": {"timestamp": time.time(), "items": []}},
-    )
-    fresh_decks = [{"name": "4c HollowOne", "date": "2026-07-24", "source": "mtggoldfish"}]
-    monkeypatch.setattr(
-        "repositories.metagame_repository.get_archetype_decks", lambda _href: fresh_decks
-    )
-
-    result = repo.get_decks_for_archetype({"href": "modern-4c-hollowone", "name": "4c HollowOne"})
-
-    assert result == fresh_decks
-    cached = json.loads(archetype_deck_cache_file.read_text(encoding="utf-8"))
-    assert cached["modern-4c-hollowone"]["items"] == fresh_decks
-
-
-def test_get_decks_empty_cached_list_scrape_failure_returns_empty(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """If the fallback scrape fails, a stale empty list renders as "no decks"
-    rather than surfacing an error dialog."""
-    repo = MetagameRepository(
-        cache_ttl=3600,
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    _write_cache(
-        archetype_deck_cache_file,
-        {"modern-4c-hollowone": {"timestamp": time.time(), "items": []}},
-    )
-
-    def _boom(_href):
-        raise RuntimeError("goldfish unreachable")
-
-    monkeypatch.setattr("repositories.metagame_repository.get_archetype_decks", _boom)
-
-    result = repo.get_decks_for_archetype({"href": "modern-4c-hollowone", "name": "4c HollowOne"})
-
-    assert result == []
-
-
-def test_get_decks_fetch_failure_keeps_expired_cached_decks(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """An unreachable MTGGoldfish must not replace cached decks with an empty list.
-
-    The scraper used to return [] on a network error, and this path saved
-    ``[] + MTGO decks`` over the expired entry: one outage on 2026-09-17 emptied
-    234 archetypes in a real cache. Now the stale decks are served and the cache
-    file is left byte-for-byte alone. The failure is injected at the HTTP call so
-    the real scraper runs between it and the repository."""
-    repo = MetagameRepository(
-        cache_ttl=3600,
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    goldfish = {"name": "Burn", "number": "1", "date": "2026-09-10", "source": "mtggoldfish"}
-    mtgo = {"name": "Burn", "number": "2", "date": "2026-09-11", "source": "mtgo"}
-    _write_cache(
-        archetype_deck_cache_file,
-        {"modern-burn": {"timestamp": time.time() - 7200, "items": [goldfish, mtgo]}},
-    )
-    before = archetype_deck_cache_file.read_bytes()
-
-    def _offline(*_args, **_kwargs):
-        raise OSError("Could not resolve host: www.mtggoldfish.com")
-
-    monkeypatch.setattr("repositories.scrapers.mtggoldfish.requests.get", _offline)
-    monkeypatch.setattr(
-        "repositories.scrapers.mtggoldfish.ARCHETYPE_DECKS_CACHE_FILE", archetype_deck_cache_file
-    )
-
-    result = repo.get_decks_for_archetype({"href": "modern-burn", "name": "Burn"})
-
-    assert {deck["number"] for deck in result} == {"1", "2"}
-    assert archetype_deck_cache_file.read_bytes() == before
-
-
-def test_get_decks_fetch_failure_without_cache_returns_empty_and_writes_nothing(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """With nothing cached, a failed fetch is still "no decks", not an error, and
-    nothing is cached for it, so the next call retries the scrape."""
-    from repositories.scrapers.mtggoldfish import DeckListFetchError
-
-    repo = MetagameRepository(
-        cache_ttl=3600,
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-
-    def _offline(_href):
-        raise DeckListFetchError("offline")
-
-    monkeypatch.setattr("repositories.metagame_repository.get_archetype_decks", _offline)
-
-    assert repo.get_decks_for_archetype({"href": "modern-burn", "name": "Burn"}) == []
-    assert not archetype_deck_cache_file.exists()
-
-
-def test_get_decks_empty_cache_preserves_bundle_mtgo_entries(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """A live refresh triggered by the empty-goldfish fallback must keep the
-    MTGO decks the bundle merged into the same cache entry."""
-    repo = MetagameRepository(
-        cache_ttl=3600,
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    mtgo_deck = {"name": "Ruby Storm", "number": "1", "date": "2026-07-24", "source": "mtgo"}
-    _write_cache(
-        archetype_deck_cache_file,
-        {"modern-ruby-storm": {"timestamp": time.time() - 7200, "items": [mtgo_deck]}},
-    )
-    fresh_decks = [
-        {"name": "Ruby Storm", "number": "2", "date": "2026-07-23", "source": "mtggoldfish"}
-    ]
-    monkeypatch.setattr(
-        "repositories.metagame_repository.get_archetype_decks", lambda _href: fresh_decks
-    )
-    # cache_ttl=3600 and the entry is 2h old -> expired -> live scrape path.
-    result = repo.get_decks_for_archetype({"href": "modern-ruby-storm", "name": "Ruby Storm"})
-
-    assert mtgo_deck in result and fresh_decks[0] in result
-
-
 # ============= Deck Date Parsing and Sorting Tests =============
 
 
@@ -739,133 +548,7 @@ def test_sort_decks_by_date_is_deterministic(metagame_repo):
     ]
 
 
-def test_get_decks_respects_source_filters_and_sorting(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """Source filters should produce deterministic sorted results."""
-    repo = MetagameRepository(
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    mtggoldfish_decks = [
-        {"name": "GF New", "date": "2024-03-04", "source": "mtggoldfish", "number": "1"},
-        {"name": "GF Old", "date": "03/02/2024", "source": "mtggoldfish", "number": "2"},
-    ]
-    bundle_mtgo_decks = [
-        {"name": "MTGO New", "date": "03/05/2024", "source": "mtgo", "number": "3"},
-        {"name": "MTGO Old", "date": "2024-03-01", "source": "mtgo", "number": "4"},
-    ]
-    archetype = {"href": "test-decks", "name": "Test"}
-
-    # Bundle-hydrated MTGO decks live in the archetype cache alongside MTGGoldfish entries
-    _write_cache(
-        archetype_deck_cache_file,
-        {"test-decks": {"timestamp": time.time(), "items": list(bundle_mtgo_decks)}},
-    )
-
-    monkeypatch.setattr(
-        "repositories.metagame_repository.get_archetype_decks",
-        lambda _href: mtggoldfish_decks,
-    )
-
-    combined = repo.get_decks_for_archetype(archetype, force_refresh=True)
-    assert [deck["name"] for deck in combined] == ["MTGO New", "GF New", "GF Old", "MTGO Old"]
-
-    goldfish_only = repo.get_decks_for_archetype(
-        archetype, force_refresh=True, source_filter="mtggoldfish"
-    )
-    assert [deck["name"] for deck in goldfish_only] == ["GF New", "GF Old"]
-    assert all(deck["source"] == "mtggoldfish" for deck in goldfish_only)
-
-    mtgo_only = repo.get_decks_for_archetype(archetype, force_refresh=True, source_filter="mtgo")
-    assert [deck["name"] for deck in mtgo_only] == ["MTGO New", "MTGO Old"]
-    assert all(deck["source"] == "mtgo" for deck in mtgo_only)
-
-
 # ============= Bundle MTGO Preservation Tests =============
-
-
-def test_live_scrape_preserves_bundle_mtgo_decks(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """A live MTGGoldfish scrape must not evict MTGO decks hydrated from the bundle."""
-    repo = MetagameRepository(
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    bundle_mtgo = {"name": "Bundle MTGO", "date": "2026-03-25", "source": "mtgo", "number": "m1"}
-    fresh_gf = {"name": "GF Fresh", "date": "2026-03-26", "source": "mtggoldfish", "number": "g1"}
-    archetype = {"href": "test-arch", "name": "Test"}
-
-    # Seed the cache with a bundle-provided MTGO entry
-    _write_cache(
-        archetype_deck_cache_file,
-        {"test-arch": {"timestamp": time.time(), "items": [bundle_mtgo]}},
-    )
-
-    monkeypatch.setattr(
-        "repositories.metagame_repository.get_archetype_decks",
-        lambda _href: [fresh_gf],
-    )
-
-    result = repo.get_decks_for_archetype(archetype, force_refresh=True)
-
-    names = [d["name"] for d in result]
-    assert "Bundle MTGO" in names
-    assert "GF Fresh" in names
-
-
-def test_live_scrape_preserves_only_mtgo_source(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """Only entries with source='mtgo' are preserved; old MTGGoldfish entries are replaced."""
-    repo = MetagameRepository(
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    old_gf = {"name": "Old GF", "date": "2026-01-01", "source": "mtggoldfish", "number": "g0"}
-    bundle_mtgo = {"name": "Bundle MTGO", "date": "2026-03-25", "source": "mtgo", "number": "m1"}
-    fresh_gf = {"name": "GF Fresh", "date": "2026-03-26", "source": "mtggoldfish", "number": "g1"}
-    archetype = {"href": "test-arch", "name": "Test"}
-
-    _write_cache(
-        archetype_deck_cache_file,
-        {"test-arch": {"timestamp": time.time(), "items": [old_gf, bundle_mtgo]}},
-    )
-
-    monkeypatch.setattr(
-        "repositories.metagame_repository.get_archetype_decks",
-        lambda _href: [fresh_gf],
-    )
-
-    result = repo.get_decks_for_archetype(archetype, force_refresh=True)
-
-    names = [d["name"] for d in result]
-    assert "Old GF" not in names  # replaced by fresh scrape
-    assert "GF Fresh" in names
-    assert "Bundle MTGO" in names  # preserved
-
-
-def test_live_scrape_no_prior_bundle_entries(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """Live scrape with no prior bundle MTGO entries behaves the same as before."""
-    repo = MetagameRepository(
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    fresh_gf = {"name": "GF Fresh", "date": "2026-03-26", "source": "mtggoldfish", "number": "g1"}
-    archetype = {"href": "test-arch", "name": "Test"}
-
-    monkeypatch.setattr(
-        "repositories.metagame_repository.get_archetype_decks",
-        lambda _href: [fresh_gf],
-    )
-
-    result = repo.get_decks_for_archetype(archetype, force_refresh=True)
-
-    assert len(result) == 1
-    assert result[0]["name"] == "GF Fresh"
 
 
 def test_cached_path_returns_bundle_mtgo_decks(archetype_cache_file, archetype_deck_cache_file):
@@ -918,35 +601,6 @@ def test_cached_path_applies_source_filter_and_date_sort(
     goldfish_only = repo.get_decks_for_archetype(archetype, source_filter="mtggoldfish")
     assert [d["name"] for d in goldfish_only] == ["GF New", "GF Old"]
     assert all(d["source"] == "mtggoldfish" for d in goldfish_only)
-
-
-def test_saved_cache_after_live_scrape_contains_bundle_mtgo(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """After a live scrape, persisted cache contains both fresh GF and bundle MTGO entries."""
-    repo = MetagameRepository(
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    bundle_mtgo = {"name": "Bundle MTGO", "date": "2026-03-25", "source": "mtgo", "number": "m1"}
-    fresh_gf = {"name": "GF Fresh", "date": "2026-03-26", "source": "mtggoldfish", "number": "g1"}
-    archetype = {"href": "test-arch", "name": "Test"}
-
-    _write_cache(
-        archetype_deck_cache_file,
-        {"test-arch": {"timestamp": time.time(), "items": [bundle_mtgo]}},
-    )
-    monkeypatch.setattr(
-        "repositories.metagame_repository.get_archetype_decks",
-        lambda _href: [fresh_gf],
-    )
-
-    repo.get_decks_for_archetype(archetype, force_refresh=True)
-
-    saved = json.loads(archetype_deck_cache_file.read_text())
-    saved_names = [d["name"] for d in saved["test-arch"]["items"]]
-    assert "Bundle MTGO" in saved_names
-    assert "GF Fresh" in saved_names
 
 
 # ============= Clear Cache Tests =============
@@ -1102,69 +756,6 @@ def test_get_stats_returns_remote_snapshot_data(tmp_path):
 
     assert result == remote_stats
     assert remote.stats_calls == ["modern"]
-
-
-def test_get_stats_falls_back_to_live_when_remote_returns_none(tmp_path, monkeypatch):
-    """When remote stats are unavailable the live navigator is called."""
-    live_stats = {"modern": {"timestamp": 0.0, "UR Murktide": {"results": {}}}}
-    called = []
-
-    def fake_live_stats(fmt):
-        called.append(fmt)
-        return live_stats
-
-    monkeypatch.setattr("repositories.scrapers.mtggoldfish.get_archetype_stats", fake_live_stats)
-
-    repo = _make_repo(tmp_path, remote_client=_FakeRemoteClient(stats=None))
-    result = repo.get_stats_for_format("modern")
-
-    assert result == live_stats
-    assert called == ["modern"]
-
-
-def test_get_stats_falls_back_to_live_when_remote_raises(tmp_path, monkeypatch):
-    """A remote stats exception should be swallowed and the live navigator used."""
-
-    class _BoomClient:
-        def get_metagame_stats_for_format(self, _fmt):
-            raise RuntimeError("network error")
-
-    live_stats = {"modern": {"timestamp": 0.0, "UR Murktide": {"results": {}}}}
-    called = []
-
-    def fake_live_stats(fmt):
-        called.append(fmt)
-        return live_stats
-
-    monkeypatch.setattr("repositories.scrapers.mtggoldfish.get_archetype_stats", fake_live_stats)
-
-    repo = _make_repo(tmp_path, remote_client=_BoomClient())
-    result = repo.get_stats_for_format("modern")
-
-    assert result == live_stats
-    assert called == ["modern"]
-
-
-def test_get_stats_force_refresh_skips_remote(tmp_path, monkeypatch):
-    """force_refresh=True must bypass the remote snapshot and scrape live data."""
-    remote_stats = {"modern": {"timestamp": 1711234567.0, "UR Murktide": {"results": {}}}}
-    remote = _FakeRemoteClient(stats=remote_stats)
-
-    live_stats = {"modern": {"timestamp": 0.0, "Amulet Titan": {"results": {}}}}
-    called = []
-
-    def fake_live_stats(fmt):
-        called.append(fmt)
-        return live_stats
-
-    monkeypatch.setattr("repositories.scrapers.mtggoldfish.get_archetype_stats", fake_live_stats)
-
-    repo = _make_repo(tmp_path, remote_client=remote)
-    result = repo.get_stats_for_format("modern", force_refresh=True)
-
-    assert result == live_stats
-    assert called == ["modern"]
-    assert remote.stats_calls == [], "remote client must not be consulted on force_refresh"
 
 
 def test_remote_client_not_used_when_disabled(tmp_path, monkeypatch):
@@ -1495,122 +1086,165 @@ def test_background_refresh_falls_through_to_live_when_remote_raises(tmp_path, m
     assert received == [live_archetypes]
 
 
-# ============= MTGO-only archetypes =============
+# ============= Deck lists come only from the bundle-hydrated cache =============
 #
-# The archetype list mixes the MTGGoldfish scrape with MTGO-only archetypes
-# published by the remote bundle, whose href is a slugified display name with
-# no MTGGoldfish page behind it. Clicking one after its cache entry aged past
-# the TTL used to spend a round trip on a guaranteed 404, log it at ERROR, and
-# only then fall through to the stale-cache branch.
+# MTGGoldfish is gone: the deck cache is written by the bundle client alone and
+# read whatever its age. Nothing here may reach for a scraper.
 
 
-def _recording_scraper(monkeypatch, decks=None):
-    """Replace the MTGGoldfish deck scrape with a call recorder."""
-    calls = []
-
-    def _fetch(href):
-        calls.append(href)
-        return list(decks or [])
-
-    monkeypatch.setattr("repositories.metagame_repository.get_archetype_decks", _fetch)
-    return calls
-
-
-def test_mtgo_only_archetype_is_served_from_stale_cache_without_scraping(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """An expired MTGO-only entry is served from cache, not fetched."""
+def test_expired_deck_cache_is_still_served(archetype_cache_file, archetype_deck_cache_file):
     repo = MetagameRepository(
-        cache_ttl=3600,
+        cache_ttl=1,
         archetype_list_cache_file=archetype_cache_file,
         archetype_decks_cache_file=archetype_deck_cache_file,
     )
-    mtgo_decks = [
+    decks = [
         {"name": "Dimir Frog", "date": "2026-03-25", "source": "mtgo", "number": "m1"},
         {"name": "Dimir Frog", "date": "2026-03-26", "source": "mtgo", "number": "m2"},
     ]
     _write_cache(
         archetype_deck_cache_file,
-        {"modern-dimir-frog": {"timestamp": time.time() - 7200, "items": mtgo_decks}},
+        {"modern-dimir-frog": {"timestamp": time.time() - 7200, "items": decks}},
     )
-    calls = _recording_scraper(monkeypatch)
 
     result = repo.get_decks_for_archetype(
         {"name": "Dimir Frog", "href": "modern-dimir-frog", "source": "mtgo"}
     )
 
-    assert calls == []
     assert [deck["number"] for deck in result] == ["m2", "m1"]
 
 
-def test_mtgo_only_archetype_is_not_scraped_even_on_force_refresh(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """There is nothing upstream to refresh from, so force_refresh cannot help."""
+def test_force_refresh_serves_the_same_cache(archetype_cache_file, archetype_deck_cache_file):
     repo = MetagameRepository(
-        cache_ttl=3600,
         archetype_list_cache_file=archetype_cache_file,
         archetype_decks_cache_file=archetype_deck_cache_file,
     )
-    mtgo_deck = {"name": "Dimir Frog", "date": "2026-03-25", "source": "mtgo", "number": "m1"}
+    deck = {"name": "Burn", "date": "2026-03-25", "source": "mtgo", "number": "m1"}
+    _write_cache(archetype_deck_cache_file, {"modern-burn": {"timestamp": 0, "items": [deck]}})
+
+    assert repo.get_decks_for_archetype({"href": "modern-burn"}, force_refresh=True) == [deck]
+
+
+def test_missing_or_corrupt_deck_cache_yields_no_decks_and_writes_nothing(
+    archetype_cache_file, archetype_deck_cache_file
+):
+    repo = MetagameRepository(
+        archetype_list_cache_file=archetype_cache_file,
+        archetype_decks_cache_file=archetype_deck_cache_file,
+    )
+    assert repo.get_decks_for_archetype({"href": "modern-burn", "name": "Burn"}) == []
+    assert not archetype_deck_cache_file.exists()
+
+    archetype_deck_cache_file.write_text("{bad json", encoding="utf-8")
+    assert repo.get_decks_for_archetype({"href": "modern-burn", "name": "Burn"}) == []
+    assert archetype_deck_cache_file.read_text(encoding="utf-8") == "{bad json"
+
+
+def test_get_decks_respects_source_filters_and_sorting(
+    archetype_cache_file, archetype_deck_cache_file
+):
+    repo = MetagameRepository(
+        archetype_list_cache_file=archetype_cache_file,
+        archetype_decks_cache_file=archetype_deck_cache_file,
+    )
+    items = [
+        {"name": "Old cache", "date": "2024-03-04", "source": "legacy", "number": "1"},
+        {"name": "MTGO New", "date": "03/05/2024", "source": "mtgo", "number": "3"},
+        {"name": "MTGO Old", "date": "2024-03-01", "source": "mtgo", "number": "4"},
+    ]
+    _write_cache(archetype_deck_cache_file, {"test-decks": {"timestamp": 0, "items": items}})
+    archetype = {"href": "test-decks", "name": "Test"}
+
+    combined = repo.get_decks_for_archetype(archetype)
+    assert [d["name"] for d in combined] == ["MTGO New", "Old cache", "MTGO Old"]
+    assert repo.get_decks_for_archetype(archetype, source_filter="both") == combined
+
+    mtgo_only = repo.get_decks_for_archetype(archetype, source_filter="mtgo")
+    assert [d["name"] for d in mtgo_only] == ["MTGO New", "MTGO Old"]
+
+
+def test_get_stats_counts_decks_from_the_bundle_when_remote_unavailable(tmp_path):
+    """Without a remote snapshot the stats are counted from the hydrated caches.
+
+    The window ends on the newest deck, not today, so an older bundle still
+    describes its metagame.
+    """
+    repo = _make_repo(tmp_path, remote_client=_FakeRemoteClient(stats=None))
     _write_cache(
-        archetype_deck_cache_file,
-        {"modern-dimir-frog": {"timestamp": time.time(), "items": [mtgo_deck]}},
+        tmp_path / "archetypes.json",
+        {
+            "modern": {
+                "timestamp": 0,
+                "items": [
+                    {"name": "Boros Energy", "href": "modern-boros-energy", "source": "mtgo"},
+                    {"name": "BR", "href": "modern-br", "source": "mtgo"},
+                ],
+            }
+        },
     )
-    calls = _recording_scraper(monkeypatch)
-
-    result = repo.get_decks_for_archetype(
-        {"name": "Dimir Frog", "href": "modern-dimir-frog", "source": "mtgo"},
-        force_refresh=True,
-    )
-
-    assert calls == []
-    assert result == [mtgo_deck]
-
-
-def test_mtgo_only_archetype_without_cached_decks_returns_empty(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """Cache-miss branch: no entry at all yields no decks and no round trip."""
-    repo = MetagameRepository(
-        cache_ttl=3600,
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    calls = _recording_scraper(monkeypatch, decks=[{"name": "GF", "date": "2026-03-26"}])
-
-    result = repo.get_decks_for_archetype(
-        {"name": "Dimir Frog", "href": "modern-dimir-frog", "source": "mtgo"}
-    )
-
-    assert calls == []
-    assert result == []
-
-
-def test_goldfish_archetype_is_still_scraped(
-    archetype_cache_file, archetype_deck_cache_file, monkeypatch
-):
-    """The guard is limited to source='mtgo'; ordinary archetypes still fetch."""
-    repo = MetagameRepository(
-        cache_ttl=3600,
-        archetype_list_cache_file=archetype_cache_file,
-        archetype_decks_cache_file=archetype_deck_cache_file,
-    )
-    fresh = {"name": "Boros Energy", "date": "2026-03-26", "source": "mtggoldfish", "number": "g1"}
-    calls = _recording_scraper(monkeypatch, decks=[fresh])
-
-    result = repo.get_decks_for_archetype(
-        {"name": "Boros Energy", "href": "modern-boros-energy", "source": "mtggoldfish"}
+    _write_cache(
+        tmp_path / "decks.json",
+        {
+            "modern-boros-energy": {
+                "timestamp": 0,
+                "items": [
+                    {"date": "2026-11-09", "number": "1", "source": "mtgo"},
+                    {"date": "2026-11-09", "number": "2", "source": "mtgo"},
+                    {"date": "2026-11-08", "number": "3", "source": "mtgo"},
+                    {"date": "2026-10-01", "number": "4", "source": "mtgo"},
+                ],
+            },
+            "modern-br": {
+                "timestamp": 0,
+                "items": [{"date": "2026-11-07", "number": "5", "source": "mtgo"}],
+            },
+        },
     )
 
-    assert calls == ["modern-boros-energy"]
-    assert result == [fresh]
+    stats = repo.get_stats_for_format("Modern")
+
+    boros = stats["modern"]["Boros Energy"]["results"]
+    assert len(boros) == 7
+    assert max(boros) == "2026-11-09"
+    assert boros["2026-11-09"] == 2
+    assert boros["2026-11-08"] == 1
+    assert sum(boros.values()) == 3, "a deck outside the window is not counted"
+    assert stats["modern"]["BR"]["results"]["2026-11-07"] == 1
+    assert len(stats["modern"]["Boros Energy"]["decks"]) == 4
+
+
+def test_get_stats_force_refresh_skips_remote(tmp_path):
+    remote = _FakeRemoteClient(stats={"modern": {"timestamp": 1.0}})
+    repo = _make_repo(tmp_path, remote_client=remote)
+    _write_cache(
+        tmp_path / "archetypes.json",
+        {"modern": {"timestamp": time.time(), "items": [{"name": "Burn", "href": "modern-burn"}]}},
+    )
+
+    stats = repo.get_stats_for_format("modern", force_refresh=True)
+
+    assert remote.stats_calls == [], "remote client must not be consulted on force_refresh"
+    assert set(stats["modern"]) == {"timestamp", "Burn"}
+
+
+def test_get_stats_falls_back_to_bundle_when_remote_raises(tmp_path):
+    class _BoomClient(_FakeRemoteClient):
+        def get_metagame_stats_for_format(self, _fmt):
+            raise RuntimeError("network error")
+
+    repo = _make_repo(tmp_path, remote_client=_BoomClient(archetypes=None))
+    _write_cache(
+        tmp_path / "archetypes.json",
+        {"modern": {"timestamp": time.time(), "items": [{"name": "Burn", "href": "modern-burn"}]}},
+    )
+
+    assert "Burn" in repo.get_stats_for_format("modern")["modern"]
 
 
 # ============= Archetype-list cache key casing =============
 #
 # The repository keyed cache/archetype_list.json by the format string verbatim
-# while the scraper and the bundle client lowercased it, so the file carried
+# while the other writers lowercased it, so the file carried
 # both "Modern" and "modern" with different contents and neither writer ever
 # saw the other's work.
 
@@ -1626,25 +1260,21 @@ def test_archetype_list_cache_round_trips_across_key_casing(metagame_repo):
     ]
 
 
-def test_archetype_list_cache_written_by_the_scraper_is_read_by_the_repository(
+def test_archetype_list_cache_written_by_the_repository_is_read_by_the_snapshot(
     archetype_cache_file, archetype_deck_cache_file
 ):
     """The two layers share one file; they must also share one key."""
-    from repositories.scrapers import mtggoldfish
+    from repositories import metagame_snapshot
 
     repo = MetagameRepository(
         cache_ttl=3600,
         archetype_list_cache_file=archetype_cache_file,
         archetype_decks_cache_file=archetype_deck_cache_file,
     )
-    bundle_items = [{"name": "Dimir Frog", "href": "modern-dimir-frog", "source": "mtgo"}]
+    repo._save_cached_archetypes("Modern", [{"name": "Boros Energy", "href": "boros"}])
 
-    with patch.object(mtggoldfish, "ARCHETYPE_LIST_CACHE_FILE", archetype_cache_file):
-        mtggoldfish._save_cached_archetypes("modern", bundle_items)
-        assert repo._load_cached_archetypes("Modern") == bundle_items
-
-        repo._save_cached_archetypes("Modern", [{"name": "Boros Energy", "href": "boros"}])
-        assert mtggoldfish._load_cached_archetypes("modern", max_age=3600) == [
+    with patch.object(metagame_snapshot, "ARCHETYPE_LIST_CACHE_FILE", archetype_cache_file):
+        assert metagame_snapshot.get_archetypes("modern") == [
             {"name": "Boros Energy", "href": "boros"}
         ]
 

@@ -38,14 +38,14 @@ The legitimate reasons to use a test double are dependencies that are **slow,
 nondeterministic, unavailable in CI, or have external side effects** (Meszaros,
 *xUnit Test Patterns*, 2007). In this codebase that means exactly one category:
 
-- **Outbound network / scraping** — `requests`/`urllib`, MTGOgoldfish scrapers,
+- **Outbound network** — `requests`/`urllib`, the data bundle download,
   Scryfall bulk data, remote snapshot fetches, the MTGO bridge.
 
 Prefer to fake these **at a seam you own** rather than monkeypatching a third-party
 symbol directly. "Don't mock what you don't own" — Freeman & Pryce, *Growing
 Object-Oriented Software, Guided by Tests* (2009): wrap the external call behind a
 small adapter and fake the adapter, or replay recorded responses (VCR-style
-cassettes / saved JSON fixtures). Patching `repositories.scrapers.mtggoldfish.requests.get`
+cassettes / saved JSON fixtures). Patching `services.bundle_snapshot_client.http` at its HTTP seam
 is acceptable; patching an internal method of the unit under test is not.
 
 | Dependency | Treatment | Why |

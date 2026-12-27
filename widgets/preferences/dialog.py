@@ -11,7 +11,7 @@ Why a dialog rather than a better menu
 --------------------------------------
 A menu can show a label and a check mark and nothing else. Four of the five
 settings here are one-of-N choices whose options are not self-explanatory
-("Karsten's" vs "Arithmetic"; "Both" vs "MTGGoldfish" vs "MTGO.com"), and a
+("Karsten's" vs "Arithmetic"; "Both" vs "MTGO.com"), and a
 radio submenu shows you the current value only after you have opened it and
 found the tick. A dialog shows every setting, its current value **and** a
 sentence of explanation at once — which is the reason the review called the gear

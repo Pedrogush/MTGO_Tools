@@ -192,7 +192,6 @@ class AppFrameHandlersMixin(_Base):
                         help=self._t("app.prefs.help.deck_data_source"),
                         options=(
                             ("both", self._t("app.choice.source.both")),
-                            ("mtggoldfish", self._t("app.choice.source.mtggoldfish")),
                             ("mtgo", self._t("app.choice.source.mtgo")),
                         ),
                         current=self.controller.get_deck_data_source(),

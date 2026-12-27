@@ -641,7 +641,7 @@ def test_removed_deck_is_reported_calmly_and_accurately(shared_frame):
     page it never received.
     """
     frame = shared_frame
-    from repositories.scrapers.mtggoldfish_visual import DeckUnavailableError
+    from repositories.metagame_snapshot import DeckUnavailableError
 
     frame.copy_button.Enable(True)
     frame.save_button.Enable(True)

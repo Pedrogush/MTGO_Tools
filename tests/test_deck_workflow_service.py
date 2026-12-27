@@ -269,7 +269,7 @@ def test_save_deck_persists_file_and_db(tmp_path):
     assert stored["format"] == "Legacy"
     assert stored["archetype"] == "Dimir Control"
     assert stored["player"] == "Test"
-    assert stored["source"] == "mtggoldfish"
+    assert stored["source"] == "mtgo"
     assert stored["metadata"] == deck_info
 
 

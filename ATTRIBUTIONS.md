@@ -137,9 +137,8 @@ Declared in `requirements.txt`, with what each one actually backs:
 - **wxPython** - the GUI toolkit; every frame, panel and grid under `widgets/`
 - **msgspec** - JSON encode/decode on the hot paths
 - **loguru** - application logging
-- **requests** / **curl-cffi** - HTTP clients for the scrapers
-- **BeautifulSoup4** + **lxml** - HTML parsing for MTGGoldfish scraping
-  (`bs4.BeautifulSoup(page.text, "lxml")`, `repositories/scrapers/mtggoldfish.py:93`)
+- **requests** / **curl-cffi** - HTTP clients for the data bundle, Scryfall and
+  the update check
 - **dulwich** - Pure-Python Git implementation backing deck version history
 - **Pillow (PIL)** + **numpy** - card art and mana-glyph image processing
   (`utils/image_effects.py:7-9`, `widgets/panels/card_table_panel/card_render.py`)
@@ -199,25 +198,31 @@ are glad to give it.
 
 ## Data Sources
 
-### MTGGoldfish
+### Videre Project (via MTGO_Tools_Data)
 
-**Website:** https://www.mtggoldfish.com/
+**Website:** https://api.videreproject.com
+
+**Repository:** https://github.com/videre-project
 
 **What we use:**
-- Metagame deck lists
-- Tournament results
-- Archetype categorization
-- Player names and standings
-
-**Usage:**
-We scrape MTGGoldfish in compliance with their `robots.txt` file. Our scraping is rate-limited and respects their terms of service. We do not republish or redistribute their data commercially.
+- MTGO league and challenge decklists, standings and archetype labels, which
+  the companion MTGO_Tools_Data repository fetches from the Videre Project API
+  and publishes as the client bundle this app downloads. The app itself never
+  calls the API.
 
 **Files influenced:**
-- `repositories/scrapers/mtggoldfish.py` - Web scraping implementation
-- `widgets/panels/deck_research_panel/` - Deck browser using scraped data
+- `services/bundle_snapshot_client/` - downloads the published bundle and
+  hydrates the local caches
+- `repositories/metagame_snapshot.py` - reads archetypes, decks, deck texts and
+  metagame counts from those caches
 
 **Credit:**
-MTGGoldfish is an invaluable resource for the Magic: The Gathering community. Their metagame data and tournament coverage provide the foundation for competitive deck research. Please support them by visiting their site and considering their premium services.
+The Videre Project maintains the community's most complete open MTGO dataset
+and serves it for free. Please support them at
+https://github.com/videre-project.
+
+Earlier versions of this app scraped MTGGoldfish for metagame data; that
+scraping has been removed.
 
 ---
 
@@ -365,10 +370,10 @@ is not legal advice, and the one item marked **open** below is not resolved.
   project's own MIT terms.
 - **Other declared Python dependencies**: permissive, read off each installed
   distribution's own metadata — msgspec (BSD-3-Clause), requests (Apache-2.0),
-  loguru (MIT), beautifulsoup4 (MIT), curl-cffi (MIT), pygetwindow (BSD),
+  loguru (MIT), curl-cffi (MIT), pygetwindow (BSD),
   defusedxml (PSF), pyautogui (BSD), Pillow (MIT-CMU), pytesseract
   (Apache-2.0), pythonnet (MIT), numpy (BSD-3-Clause AND 0BSD AND MIT AND Zlib
-  AND CC0-1.0), lxml (BSD-3-Clause). The remaining `requirements-dev.txt`
+  AND CC0-1.0). The remaining `requirements-dev.txt`
   entries are developer tooling that is never redistributed; of those,
   pytest, pytest-randomly, pytest-xdist, ruff, black and mypy were checked and
   are MIT.
@@ -408,7 +413,8 @@ is not legal advice, and the one item marked **open** below is not resolved.
   (`packaging/mtgo_tools.spec:35`), so the installer redistributes them. The
   OFL requires its license text to accompany the font; `assets/mana` is cloned
   whole, so the README carrying that statement ships alongside the `.ttf`.
-- **MTGGoldfish data**: Scraped per `robots.txt`; not redistributed.
+- **MTGO decklist data**: Read from the MTGO_Tools_Data bundle (Videre
+  Project API, a free community service with no published data-usage terms).
 
 ---
 
@@ -428,7 +434,7 @@ Please open an issue at [repository URL] and we will address it promptly.
 This project is **not affiliated with or endorsed by:**
 - Wizards of the Coast
 - Hasbro
-- MTGGoldfish
+- The Videre Project
 - Any of the attributed projects above
 
 Magic: The Gathering and MTGO are trademarks of Wizards of the Coast LLC.

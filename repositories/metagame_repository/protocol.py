@@ -36,6 +36,20 @@ class MetagameRepositoryProto(Protocol):
 
     def _sort_decks_by_date(self, decks: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
 
+    def get_archetypes_for_format(
+        self,
+        mtg_format: str,
+        force_refresh: bool = ...,
+        on_background_refresh: Callable[[list[dict[str, Any]]], None] | None = ...,
+    ) -> list[dict[str, Any]]: ...
+
+    def get_decks_for_archetype(
+        self,
+        archetype: dict[str, Any],
+        force_refresh: bool = ...,
+        source_filter: str | None = ...,
+    ) -> list[dict[str, Any]]: ...
+
     def _remote_client_or_default(self) -> RemoteSnapshotClient | None: ...
 
     def _trigger_background_refresh(

@@ -7,7 +7,7 @@ Nothing new is downloaded. Three caches the app already keeps are joined:
 - ``archetype_list.json`` -- per format, each archetype's display ``name`` and
   ``href``. It is the authority for which archetypes exist and in which format.
 - ``archetype_decks_cache.json`` -- ``href -> items``, one item per decklist
-  (MTGGoldfish scrapes and the remote bundle's MTGO decklists alike). The
+  (the remote bundle's deck snapshots and MTGO decklists alike). The
   archetype label *is* the key the deck is filed under; the MTGO decklists'
   ``archetype`` field is not needed, because the bundle client files each deck
   under the href of exactly that archetype (and for those decks the stored

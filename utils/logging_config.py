@@ -15,10 +15,10 @@ from utils.console import force_utf8_console
 def _warmup_filter(record) -> bool:
     """Drop records emitted by the background cache warm-up.
 
-    The warm-up drives a high volume of per-archetype scrapes and per-deck
-    downloads, each of which logs from ``deck_operations`` and the scrapers
-    (including expected per-deck parse failures for decks MTGGoldfish can't
-    render). Those calls run inside ``logger.contextualize(warmup=True)``, so we
+    The warm-up drives a high volume of per-archetype deck-list reads and
+    per-deck text lookups, each of which logs from ``deck_operations`` and
+    :mod:`repositories.metagame_snapshot` (including expected misses for decks
+    whose text the data bundle did not carry). Those calls run inside ``logger.contextualize(warmup=True)``, so we
     drop the resulting records from every sink — including their errors, which
     are best-effort and already summarised by the warmer's own failed count —
     and let the warmer emit its own concise, clearly-labelled progress lines.

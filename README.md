@@ -12,8 +12,8 @@ A desktop application for Magic: The Gathering Online (MTGO) players providing m
 
 ## Features
 
-- **Metagame Analysis**: Browse top archetypes from MTGGoldfish with win rates, popularity, and per-day deck counts. Radar view shows card inclusion rates across recent tournament decks.
-- **Deck Research**: Browse archetype deck lists, import from MTGGoldfish or paste directly, view average decklists from recent results.
+- **Metagame Analysis**: Browse top archetypes from MTGO leagues and challenges with win rates, popularity, and per-day deck counts. Radar view shows card inclusion rates across recent tournament decks.
+- **Deck Research**: Browse archetype deck lists from recent MTGO results or paste directly, view average decklists from recent results.
 - **Deck Builder**: Full card search with color, type, mana cost, oracle text, and format legality filters. Mana curve stats and collection ownership overlay.
 - **Opponent Tracking**: Automatically detect opponents and fetch their recent decklists during a match. Fold away the sections you don't need, or shrink the tracker to a small floating icon that shows everything on hover.
 - **Match History**: Parse MTGO game logs for comprehensive match history and win rate stats.
@@ -240,7 +240,7 @@ detection), but leave the output uncommitted — the workflow owns those files.
 │   ├── radar_repository/              # Radar snapshots (SQLite)
 │   ├── format_card_pool_repository/   # Format pools (SQLite)
 │   ├── remote_snapshot_client/        # Remote bundle snapshot fetcher
-│   ├── scrapers/                      # MTGGoldfish scrapers (text + visual)
+│   ├── metagame_snapshot.py           # Reads archetypes/decks from the data bundle
 │   └── deck_text_cache.py             # Deck text SQLite cache
 ├── utils/                             # Cross-cutting helpers
 │   ├── atomic_io.py                   # Atomic file writes
@@ -280,7 +280,7 @@ command path. `dotnet/MTGOBridge/README.md` documents the protocol.
 
 ## Data Sources
 
-- **Metagame data**: [MTGGoldfish](https://www.mtggoldfish.com/)
+- **Metagame data**: MTGO decklists from the [Videre Project](https://github.com/videre-project) API, published by [MTGO_Tools_Data](https://github.com/Pedrogush/MTGO_Tools_Data)
 - **Card data**: [MTGJson](https://mtgjson.com/) atomic-cards database
 - **Card images**: Scryfall bulk data + CDN
 - **MTGO integration**: [MTGOSDK](https://github.com/videre-project/MTGOSDK)

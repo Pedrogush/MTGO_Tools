@@ -12,8 +12,8 @@ Um aplicativo desktop para jogadores de Magic: The Gathering Online (MTGO) com a
 
 ## Funcionalidades
 
-- **Análise de Metagame**: navegue pelos principais arquétipos do MTGGoldfish com taxa de vitória, popularidade e contagem de decks por dia. A visão de radar mostra a taxa de inclusão de cada carta nos decks de torneio recentes.
-- **Pesquisa de Decks**: explore as listas de um arquétipo, importe do MTGGoldfish ou cole a lista direto, e veja a decklist média dos resultados recentes.
+- **Análise de Metagame**: navegue pelos principais arquétipos das ligas e challenges do MTGO com taxa de vitória, popularidade e contagem de decks por dia. A visão de radar mostra a taxa de inclusão de cada carta nos decks de torneio recentes.
+- **Pesquisa de Decks**: explore as listas de um arquétipo a partir de resultados recentes do MTGO ou cole a lista direto, e veja a decklist média dos resultados recentes.
 - **Montador de Deck**: busca completa de cartas com filtros de cor, tipo, custo de mana, texto de oracle e legalidade no formato. Estatísticas de curva de mana e indicação do que você já tem na coleção.
 - **Rastreamento de Oponentes**: detecta o oponente automaticamente e busca as decklists recentes dele durante a partida. Recolha as seções de que não precisa ou reduza o rastreador a um pequeno ícone flutuante que mostra tudo ao passar o mouse.
 - **Histórico de Partidas**: lê os game logs do MTGO para montar um histórico completo de partidas e estatísticas de taxa de vitória.
@@ -248,7 +248,7 @@ workflow.
 │   ├── radar_repository/              # Snapshots do radar (SQLite)
 │   ├── format_card_pool_repository/   # Pools de formato (SQLite)
 │   ├── remote_snapshot_client/        # Buscador do snapshot remoto de bundle
-│   ├── scrapers/                      # Scrapers do MTGGoldfish (texto + visual)
+│   ├── metagame_snapshot.py           # Lê arquétipos/decks do bundle de dados
 │   └── deck_text_cache.py             # Cache SQLite do texto dos decks
 ├── utils/                             # Helpers transversais
 │   ├── atomic_io.py                   # Escrita atômica de arquivos
@@ -289,7 +289,7 @@ documenta o protocolo.
 
 ## Fontes de dados
 
-- **Dados de metagame**: [MTGGoldfish](https://www.mtggoldfish.com/)
+- **Dados de metagame**: decklists do MTGO da API do [Videre Project](https://github.com/videre-project), publicadas pelo [MTGO_Tools_Data](https://github.com/Pedrogush/MTGO_Tools_Data)
 - **Dados de cartas**: banco atomic-cards do [MTGJson](https://mtgjson.com/)
 - **Imagens de cartas**: bulk data + CDN da Scryfall
 - **Integração com o MTGO**: [MTGOSDK](https://github.com/videre-project/MTGOSDK)

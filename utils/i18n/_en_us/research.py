@@ -17,7 +17,7 @@ MESSAGES: dict[str, str] = {
     "research.tooltip.format": "Select the format to research",
     "research.tooltip.search": "Filter the archetype list by name",
     "research.tooltip.archetypes": "Click an archetype to load its decklists",
-    "research.tooltip.reload": "Refresh archetype data from MTGGoldfish",
+    "research.tooltip.reload": "Refresh archetype data from the latest MTGO data update",
     "research.switch_to_builder.tooltip": "Switch to Deck Builder mode",
     "research.result": "Result",
     # The two option lists under the Result and Event labels. Both were built

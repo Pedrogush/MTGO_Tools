@@ -1083,3 +1083,40 @@ def test_deck_text_cache_honours_an_explicit_database(tmp_client: BundleSnapshot
     # And it is a working cache, not a bare path holder.
     cache.set("4242", "4 Ragavan, Nimble Pilferer\n", source="mtggoldfish")
     assert DeckTextCache(db_path=tmp_client.deck_text_cache_db_file).get("4242") is not None
+
+
+def test_apply_drops_retired_mtggoldfish_rows_from_the_deck_cache(
+    tmp_client: BundleSnapshotClient,
+) -> None:
+    """Rows scraped from MTGGoldfish by older app versions leave with the next bundle.
+
+    No archetype list reaches their hrefs any more, but format-wide views read
+    every entry, so stale paper results would keep mixing in.
+    """
+    tmp_client.archetype_decks_cache_file.parent.mkdir(parents=True, exist_ok=True)
+    tmp_client.archetype_decks_cache_file.write_text(
+        json.dumps(
+            {
+                "amulet-titan": {
+                    "timestamp": 0,
+                    "items": [{"number": "g1", "source": "mtggoldfish"}],
+                },
+                "modern-living-end": {
+                    "timestamp": 0,
+                    "items": [
+                        {"number": "g2", "source": "mtggoldfish"},
+                        {"number": "m1", "source": "mtgo"},
+                    ],
+                },
+            }
+        )
+    )
+    with patch.object(
+        tmp_client, "_http_get_bytes", return_value=BundleResponse(content=_make_bundle())
+    ):
+        tmp_client.apply()
+
+    data = json.loads(tmp_client.archetype_decks_cache_file.read_text())
+    assert "amulet-titan" not in data
+    assert [d["number"] for d in data["modern-living-end"]["items"]] == ["m1"]
+    assert _SLUG in data

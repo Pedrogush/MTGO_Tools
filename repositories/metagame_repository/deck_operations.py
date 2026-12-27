@@ -10,8 +10,7 @@ from loguru import logger
 
 import repositories.metagame_repository as _pkg
 from repositories.metagame_repository.date_utils import _parse_deck_date
-from repositories.scrapers.mtggoldfish import DeckListFetchError
-from repositories.scrapers.mtggoldfish_visual import DeckUnavailableError
+from repositories.metagame_snapshot import DeckUnavailableError
 from utils.atomic_io import locked_path
 
 if TYPE_CHECKING:
@@ -31,60 +30,18 @@ class DeckOperationsMixin(_Base):
         force_refresh: bool = False,
         source_filter: str | None = None,
     ) -> list[dict[str, Any]]:
+        """Return *archetype*'s decks from the bundle-hydrated deck cache.
+
+        The bundle is the only thing that writes these lists, so the cache is
+        read whatever its age; ``force_refresh`` is accepted for callers that
+        used to force a live scrape and changes nothing. A refresh is a new
+        bundle (see :mod:`services.bundle_snapshot_client`).
+        """
+        del force_refresh
         # Support both 'href' (from get_archetypes) and 'url' for compatibility
         archetype_href = archetype.get("href") or archetype.get("url", "")
-        archetype_name = archetype.get("name", "Unknown")
-
-        if not force_refresh:
-            cached = self._load_cached_decks(archetype_href)
-            # An empty cached list is treated as a miss, not a hit: the remote
-            # bundle publishes empty MTGGoldfish deck lists for archetypes
-            # whose recent results are MTGO-only (goldfish scraping upstream is
-            # now partitioned to paper events), and returning that [] here
-            # would permanently block the live-scrape fallback below from ever
-            # finding the archetype's decks.
-            if cached:
-                logger.debug(f"Using cached decks for {archetype_name}")
-                return self._sort_decks_by_date(self._filter_decks_by_source(cached, source_filter))
-
-        if archetype.get("source") == "mtgo":
-            # MTGO-only archetypes come from the remote bundle and carry a
-            # slugified display name as their href, not a MTGGoldfish slug —
-            # MTGGoldfish has no page for them, so scraping one only spends a
-            # round trip to log a 404. Serve whatever the bundle hydrated,
-            # ignoring the TTL: nothing refreshes these through MTGGoldfish.
-            logger.debug(f"MTGO-only archetype {archetype_name}: serving cached decks")
-            cached = self._load_cached_decks(archetype_href, max_age=None) or []
-            return self._sort_decks_by_date(self._filter_decks_by_source(cached, source_filter))
-
-        logger.info(f"Fetching fresh decks for {archetype_name}")
-        try:
-            # Dynamic lookup — see archetype_resolution.py for the rationale.
-            decks = _pkg.get_archetype_decks(archetype_href)
-            # Preserve any MTGO-sourced entries hydrated from the remote bundle so
-            # a live MTGGoldfish refresh does not evict them from the cache.
-            existing = self._load_cached_decks(archetype_href, max_age=None) or []
-            bundle_mtgo = [d for d in existing if d.get("source") == "mtgo"]
-            merged = decks + bundle_mtgo
-            self._save_cached_decks(archetype_href, merged)
-            return self._sort_decks_by_date(self._filter_decks_by_source(merged, source_filter))
-        except DeckListFetchError:
-            # Offline, or MTGGoldfish served an error page: keep the cache as it
-            # is and serve what it holds, however old. Saving here would replace
-            # the archetype's decks with an empty list.
-            cached = self._load_cached_decks(archetype_href, max_age=None) or []
-            if cached:
-                logger.warning(f"Returning stale cached decks for {archetype_name}")
-            return self._sort_decks_by_date(self._filter_decks_by_source(cached, source_filter))
-        except Exception as exc:
-            logger.error(f"Failed to fetch decks for {archetype_name}: {exc}")
-            cached = self._load_cached_decks(archetype_href, max_age=None)
-            if cached is not None:
-                # Even a stale empty list beats surfacing an error dialog: it
-                # renders as "no decks" while the next click retries the scrape.
-                logger.warning(f"Returning stale cached decks for {archetype_name}")
-                return self._sort_decks_by_date(self._filter_decks_by_source(cached, source_filter))
-            raise
+        cached = self._load_cached_decks(archetype_href, max_age=None)
+        return self._sort_decks_by_date(self._filter_decks_by_source(cached or [], source_filter))
 
     def get_all_cached_decks(
         self,
@@ -103,10 +60,8 @@ class DeckOperationsMixin(_Base):
         format_key = mtg_format.lower() if mtg_format else None
         # Archetype hrefs (used as cache keys) are prefixed with the format
         # slug, e.g. "modern-izzet-cauldron". Match the format as a whole word
-        # anywhere in the event string too, so paper scrapes like "4 Torneio
-        # Super Modern" or "Charlotte Legacy League" (whose slugs predate
-        # format prefixing — "amulet-titan", "tron") are classified correctly
-        # alongside MTGGoldfish's "Modern Challenge …".
+        # anywhere in the event string too ("Modern Challenge 32", "Legacy
+        # League"), so a deck filed under an unprefixed key is still classified.
         event_format_re = (
             re.compile(rf"\b{re.escape(format_key)}\b", re.IGNORECASE) if format_key else None
         )
@@ -150,9 +105,9 @@ class DeckOperationsMixin(_Base):
             deck_content = _pkg.fetch_deck_text(deck_number, source_filter=source_filter)
             return deck_content
         except DeckUnavailableError as exc:
-            # The deck is gone from MTGGoldfish while its archetype listing
-            # still offers it. Nothing is broken here, so it does not belong in
-            # the log at ERROR next to real failures.
+            # The bundle listed the deck but did not carry its text. Nothing is
+            # broken here, so it does not belong in the log at ERROR next to
+            # real failures.
             logger.info(f"Deck {deck_name} unavailable: {exc}")
             raise
         except Exception as exc:

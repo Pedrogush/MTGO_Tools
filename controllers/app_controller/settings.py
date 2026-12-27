@@ -43,7 +43,7 @@ class SettingsMixin(_Base):
         return self._deck_data_source
 
     def set_deck_data_source(self, source: str) -> None:
-        if source not in ("mtggoldfish", "mtgo", "both"):
+        if source not in ("mtgo", "both"):
             logger.warning(f"Invalid deck data source: {source}, defaulting to 'both'")
             source = "both"
         if self._deck_data_source == source:
